@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable sealed-bid bot duels</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#0b1020;color:#eef2ff}
+header{padding:14px 18px 8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:34px;margin:0;letter-spacing:1px}h1 span{color:#22d3ee}
+.rule{width:100%;background:#141c38;border:1px solid #2b3a6e;border-radius:10px;padding:8px 12px;font-size:15px}
+nav{display:flex;gap:8px;padding:8px 18px;flex-wrap:wrap}
+nav button,.big{font-size:19px;font-weight:700;padding:14px 20px;border-radius:12px;border:2px solid #2b3a6e;background:#141c38;color:#eef2ff;cursor:pointer;min-height:56px}
+nav button.on{background:#22d3ee;color:#06202b;border-color:#22d3ee}
+main{padding:6px 18px 90px;max-width:1280px;margin:auto}
+section{display:none}section.on{display:block}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+select,input{font-size:19px;padding:12px;border-radius:10px;border:2px solid #2b3a6e;background:#0f1730;color:#fff}
+.duel{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+.card{background:#141c38;border:2px solid #2b3a6e;border-radius:16px;padding:16px;text-align:center}
+.card.a{border-color:#22d3ee}.card.b{border-color:#fb923c}
+.botname{font-size:26px;font-weight:800}.a .botname{color:#22d3ee}.b .botname{color:#fb923c}
+.score{font-size:64px;font-weight:900;line-height:1}.bid{font-size:44px;font-weight:900}
+.mid{display:flex;flex-direction:column;justify-content:center;text-align:center;gap:6px;min-width:210px}
+.order{font-size:24px;font-weight:800}.win{font-size:22px;font-weight:900;color:#4ade80;min-height:30px}
+.timeline{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin:14px 0}
+.timeline div{height:26px;border-radius:4px;background:#232f57}.timeline div.A{background:#22d3ee}.timeline div.B{background:#fb923c}.timeline div.cur{outline:3px solid #fff}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+.bar button{font-size:22px;font-weight:800;padding:16px 26px;border-radius:14px;border:0;background:#22d3ee;color:#06202b;cursor:pointer;min-height:60px}
+table{width:100%;border-collapse:collapse;font-size:18px;background:#141c38;border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:center;border-bottom:1px solid #2b3a6e}th{background:#1b2750}
+tr.champ td{background:#164e63;font-weight:800}
+.hash{font-family:ui-monospace,monospace;font-size:30px;word-break:break-all;background:#141c38;border:2px solid #4ade80;border-radius:14px;padding:14px}
+.seedbig{font-size:52px;font-weight:900}
+.why{background:#141c38;border:2px solid #2b3a6e;border-radius:14px;padding:14px;font-size:19px;line-height:1.55}
+pre,textarea{background:#0f1730;border:2px solid #2b3a6e;border-radius:12px;padding:14px;font-size:16px;color:#dbeafe;width:100%}
+textarea{height:170px}
+.badge{display:inline-block;background:#14532d;color:#bbf7d0;border-radius:999px;padding:4px 14px;font-weight:800}
+.pos{color:#4ade80}.neg{color:#f87171}
+@media(max-width:760px){.duel{grid-template-columns:1fr}.score{font-size:48px}h1{font-size:26px}.hash{font-size:19px}}
+</style></head><body>
+<header><h1>BOT<span>ARENA</span></h1><div>Replayable sealed-bid duels for autonomous bots</div>
+<div class="rule">30 orders · each needs 1–5 capacity, ceiling 8–28 · both bots start each leg with 24 capacity · valid bid: <b>cost 3/unit &lt; bid ≤ ceiling</b>, capacity must cover the order · <b>lowest valid bid wins</b>, ties go to <b>seat A</b> · winner earns bid − cost · same orders twice, seats swapped · no valid bid = nobody wins</div></header>
+<nav>
+<button data-tab="arena" class="on">⚔ ARENA</button><button data-tab="replay">⏪ REPLAY</button>
+<button data-tab="rank">🏆 LEADERBOARD</button><button data-tab="compare">🔬 VERSION LAB</button>
+<button data-tab="dev">&lt;/&gt; DEVELOPER</button></nav>
+<main>
+<section id="arena" class="on">
+ <div class="controls"><label>Bot X <select id="selX"></select></label><label>Bot Y <select id="selY"></select></label>
+ <label>Seed <input id="seed" type="number" value="202503" style="width:130px"></label>
+ <button class="big" id="newDuel">▶ NEW DUEL</button><span id="agg" style="font-size:20px;font-weight:800"></span></div>
+ <div class="duel"><div class="card a"><div class="botname" id="nameA"></div><div class="score" id="scoreA">0</div>
+  <div id="capA"></div><div>sealed bid</div><div class="bid" id="bidA">–</div><div id="validA"></div></div>
+ <div class="mid"><div class="order" id="orderInfo"></div><div class="win" id="winInfo"></div><div id="legInfo"></div></div>
+ <div class="card b"><div class="botname" id="nameB"></div><div class="score" id="scoreB">0</div>
+  <div id="capB"></div><div>sealed bid</div><div class="bid" id="bidB">–</div><div id="validB"></div></div></div>
+ <div class="timeline" id="timeline"></div>
+ <div class="bar"><button id="back">◀◀ BACK</button><button id="play">▶ PLAY</button><button id="step">STEP ▶▶</button></div>
+</section>
+<section id="replay">
+ <div class="controls"><span class="seedbig">SEED <span id="rSeed"></span></span><span class="badge" id="rCheck"></span></div>
+ <div>DUEL LOG SHA-256</div><div class="hash" id="rHash"></div>
+ <div class="controls"><label>Open seed <input id="rSeedIn" type="number" value="202503" style="width:130px"></label>
+ <button class="big" id="rOpen">OPEN REPLAY</button></div>
+ <div class="why" id="rWhy"></div>
+ <div class="bar"><button id="rBack">◀◀ BACK</button><button id="rStep">STEP ▶▶</button></div>
+</section>
+<section id="rank">
+ <div class="controls"><b style="font-size:20px">Round-robin · every pair, both seats (2 legs per duel) · win 3 · draw 1 · loss 0</b>
+ <button class="big" id="runRank">▶ RUN LEAGUE</button></div><div id="rankOut"></div>
+</section>
+<section id="compare">
+ <div class="controls"><b style="font-size:20px">MARGE v1 vs MARGE v2 — same 3 opponents, same 3 seeds, both seats</b>
+ <button class="big" id="runCmp">▶ RUN COMPARISON</button></div><div id="cmpOut"></div>
+</section>
+<section id="dev">
+ <h2>Bot interface</h2>
+ <pre>// A bot is a pure function. It sees the current order and past public
+// bids only — never future orders. No Math.random, no Date.
+// Return an integer bid, or null to pass.
+function bid(state) {
+  // state = { seed, botId, index, order:{q,cap}, remaining,
+  //           oppValid:[{q,bid}, ...] }   // rival's past valid bids
+  const cost = 3 * state.order.q;
+  if (state.order.q &gt; state.remaining || state.order.cap &lt;= cost) return null;
+  return cost + 1; // SPRINT: lowest valid bid, wins volume
+}</pre>
+ <div class="controls"><button class="big" id="exportBtn">⬇ EXPORT DUEL LOG JSON</button>
+ <button class="big" id="importBtn">⬆ IMPORT + VERIFY HASH</button><span id="devMsg" style="font-weight:800"></span></div>
+ <textarea id="logBox" placeholder="Full duel log JSON appears here on export; paste one and import to verify its SHA-256."></textarea>
+</section>
+</main>
+<script src="engine.js"></script><script src="app.js"></script>
+</body></html>
